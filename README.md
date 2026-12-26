@@ -13,7 +13,11 @@ A Fabric mod for Minecraft 1.21.11 that rebuilds the main End island.
 
 They are redone too, endlessly and differently in every world: far bigger islands of five kinds (blossom forests, crystal peaks, dark volcanoes, shattered cliffs and ancient ruins), joined by huge stone bridges. Look for dragon skeletons, a stone hand holding a star, giant swords, temples with loot, crystal towers and ruined ring gates. End cities, ships and gateways work like always.
 
-Only outer islands nobody has visited yet are made this way.
+Outer islands that were explored or pre-loaded before you added the mod keep their old look until you type
+
+    /endascended renew
+
+It explains what will happen. `/endascended renew confirm` does it the next time the world is opened: everything beyond the main island is made again. Anything built out there goes away. The old save files are moved to the `end-ascended-old-outer-islands` folder in the world folder, which you can delete once you are happy. It works in your own worlds without cheats.
 
 The dragon fight works like always: same pillars, crystals, exit portal and gateways.
 

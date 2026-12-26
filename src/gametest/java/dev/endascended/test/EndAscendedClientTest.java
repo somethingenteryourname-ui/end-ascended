@@ -5,6 +5,7 @@ import dev.endascended.design.Design;
 import dev.endascended.design.Outer;
 import dev.endascended.design.Terrain;
 import dev.endascended.world.IslandFeature;
+import dev.endascended.world.OuterRenewal;
 import dev.endascended.world.Palette;
 import dev.endascended.world.Rebuilder;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -12,6 +13,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.entity.EndGatewayBlockEntity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
 import net.minecraft.entity.decoration.EndCrystalEntity;
@@ -115,6 +117,7 @@ public class EndAscendedClientTest implements FabricClientGameTest {
             mc.options.getSimulationDistance().setValue(8);
             mc.options.getMaxFps().setValue(30);
         });
+        section("renew outer islands", () -> renew(ctx));
         section("new world", () -> newWorld(ctx));
         section("old world", () -> oldWorld(ctx));
         section("outer islands", () -> outer(ctx));
@@ -256,6 +259,98 @@ public class EndAscendedClientTest implements FabricClientGameTest {
             view(ctx, sp, "33_trees", new Vec3d(20, 92, 118), new Vec3d(60, 88, 190));
             view(ctx, sp, "34_underside", new Vec3d(180, -6, 180), new Vec3d(60, 60, 60));
             view(ctx, sp, "35_arena_open", new Vec3d(30, 66, 22), new Vec3d(-100, 125, 0));
+        }
+    }
+
+    private static String gateway(MinecraftServer s) {
+        return end(s).getBlockEntity(new BlockPos(96, 75, 0)) instanceof EndGatewayBlockEntity g ? g.createNbt(s.getRegistryManager()).toString() : "no gateway";
+    }
+
+    /** An already loaded outer End, in survival without cheats: replace it, reopen the world, look at everything that could go wrong. */
+    private void renew(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> mc.options.getViewDistance().setValue(8));
+        IslandFeature.enabled = false;                                  // stands in for land made before the mod
+        BlockPos far = new BlockPos(1500, 200, 40), home = new BlockPos(30, 90, 30);
+        net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave save;
+        try (TestSingleplayerContext sp = ctx.worldBuilder().adjustSettings(c -> c.setGenerateStructures(true)).create()) {
+            save = sp.getWorldSave();
+            sp.getServer().runOnServer(s -> {
+                ServerWorld w = end(s);
+                for (int x = 60; x < 110; x += 1) for (int z = -4; z < 5; z++) w.getChunk(x, z);
+                w.setBlockState(far, Blocks.GOLD_BLOCK.getDefaultState());
+                w.setBlockState(far.up(), Blocks.OBSIDIAN.getDefaultState());
+                w.setBlockState(home, Blocks.GOLD_BLOCK.getDefaultState());
+                w.setBlockState(new BlockPos(96, 75, 0), Blocks.END_GATEWAY.getDefaultState());
+                if (w.getBlockEntity(new BlockPos(96, 75, 0)) instanceof EndGatewayBlockEntity g) g.setExitPortalPos(far, false);
+                ServerPlayerEntity p = player(s);
+                p.teleport(w, 1500.5, 202, 40.5, Set.of(), 0, 0, false);
+            });
+            waitServer(ctx, sp, 60);
+            sp.getServer().runCommand("execute in minecraft:the_end run summon minecraft:shulker 1501 201 40 {PersistenceRequired:1b}");
+            waitServer(ctx, sp, 20);
+            check("gateway remembers the old spot", sp.getServer().computeOnServer(EndAscendedClientTest::gateway).contains("exit_portal"), sp.getServer().computeOnServer(EndAscendedClientTest::gateway));
+            ctx.runOnClient(mc -> mc.player.networkHandler.sendChatCommand("endascended renew"));
+            waitServer(ctx, sp, 20);
+            check("asking alone changes nothing", !java.nio.file.Files.exists(save.getSaveDirectory().resolve(OuterRenewal.BACKUP)), "no backup folder yet");
+            String cheats = sp.getServer().computeOnServer(s -> "cheats " + s.getSaveProperties().areCommandsAllowed());
+            ctx.runOnClient(mc -> mc.player.networkHandler.sendChatCommand("endascended renew confirm"));
+            waitServer(ctx, sp, 20);
+            String state;
+            try {
+                state = java.nio.file.Files.readString(save.getSaveDirectory().resolve("end-ascended.json"));
+            } catch (java.io.IOException e) {
+                state = e.toString();
+            }
+            check("the player can ask for it", state.contains("\"renewNext\":true"), cheats + " " + state);
+        }
+        IslandFeature.enabled = true;
+        try (TestSingleplayerContext sp = save.open()) {
+            waitServer(ctx, sp, 60);
+            String who = sp.getServer().computeOnServer(s -> player(s).getEntityWorld().getRegistryKey().getValue() + " " + player(s).getBlockPos().toShortString() + " health " + player(s).getHealth());
+            check("player is back on the platform", who.contains("the_end 100, 49, 0"), who);
+            check("gateway will look for a new spot", !sp.getServer().computeOnServer(EndAscendedClientTest::gateway).contains("exit_portal"), sp.getServer().computeOnServer(EndAscendedClientTest::gateway));
+            String blocks = sp.getServer().computeOnServer(s -> end(s).getBlockState(home).isOf(Blocks.GOLD_BLOCK) + " " + end(s).getBlockState(far).isOf(Blocks.GOLD_BLOCK));
+            check("main island kept, outer land replaced", blocks.equals("true false"), "main gold, outer gold: " + blocks);
+            String r = sp.getServer().computeOnServer(s -> {
+                ServerWorld w = end(s);
+                Outer o = IslandFeature.outerOf(w);
+                byte[] want = new byte[65536];
+                long good = 0, bad = 0;
+                for (int cx = 60; cx < 110; cx++) for (int cz = -4; cz < 5; cz++) {
+                    if (!o.chunk(cx, cz, w.getSeed(), want) || w.getChunk(cx, cz).getStructureReferences().size() > 0) continue;
+                    for (int i = 0; i < 65536; i++) {
+                        if (want[i] == 0 || want[i] == B.CHORUS.ordinal()) continue;
+                        if (w.getBlockState(new BlockPos(cx * 16 + (i & 15), i >> 8, cz * 16 + (i >> 4 & 15))) == Palette.state(want[i])) good++;
+                        else bad++;
+                    }
+                }
+                return good + " " + bad;
+            });
+            check("renewed islands match the design", Long.parseLong(r.split(" ")[0]) > 100_000 && Long.parseLong(r.split(" ")[1]) < 300, r);
+            long kept = 0;
+            try (java.util.stream.Stream<java.nio.file.Path> f = java.nio.file.Files.walk(save.getSaveDirectory().resolve(OuterRenewal.BACKUP))) {
+                kept = f.filter(java.nio.file.Files::isRegularFile).count();
+            } catch (java.io.IOException e) {
+                log("no backup " + e);
+            }
+            check("old files are in the backup folder", kept > 0, kept + " files");
+            sp.getServer().runCommand("gamemode spectator @a");
+            view(ctx, sp, "50_renewed", new Vec3d(1500, 205, 60), new Vec3d(1500, 90, 260));
+            waitServer(ctx, sp, 60);
+            int old = sp.getServer().computeOnServer(s -> end(s).getEntitiesByClass(net.minecraft.entity.mob.ShulkerEntity.class, new Box(1490, 190, 30, 1512, 215, 52), e -> true).size());
+            check("no old shulker left floating", old == 0, old + " found");
+            // together with the chunk loading mod this player uses
+            if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("endlesshorizon")) section("with Endless Horizon", () -> {
+                view(ctx, sp, "51_before_loadchunks", new Vec3d(760, 150, 0), new Vec3d(1200, 70, 0));
+                ctx.runOnClient(mc -> mc.player.networkHandler.sendChatCommand("loadchunks 55"));
+                java.nio.file.Path running = save.getSaveDirectory().resolve("endless-horizon.json");
+                ctx.waitTicks(100);
+                int i = 0;
+                while (java.nio.file.Files.exists(running) && i++ < 400) ctx.waitTicks(20);
+                check("loadchunks finishes in the new End", !java.nio.file.Files.exists(running), i * 20 + " ticks");
+                ctx.waitTicks(400);
+                ctx.takeScreenshot("52_after_loadchunks");
+            });
         }
     }
 

@@ -39,6 +39,14 @@ jobs:
             build/libs/*.jar
             !build/libs/*-sources.jar
 
+      - name: Get Endless Horizon, to test the two mods together
+        continue-on-error: true
+        run: |
+          git clone -q --depth 1 https://github.com/${{ github.repository_owner }}/endless-horizon /tmp/eh
+          cd /tmp/eh && gradle build -x test > /tmp/eh.log 2>&1 || tail -30 /tmp/eh.log
+          mkdir -p "$GITHUB_WORKSPACE/test-mods"
+          cp $(ls build/libs/*.jar | grep -v sources | head -1) "$GITHUB_WORKSPACE/test-mods/endless-horizon.jar"
+
       - name: In-game test with screenshots (headless)
         id: gametest
         continue-on-error: true

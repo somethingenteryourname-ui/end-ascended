@@ -56,14 +56,25 @@ public final class Rebuilder {
     public static void init() {
         CommandRegistrationCallback.EVENT.register((dispatcher, access, env) -> dispatcher.register(
                 CommandManager.literal("endascended")
-                        .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                        .requires(Rebuilder::allowed)
                         .then(CommandManager.literal("rebuild").executes(c -> start(c.getSource())))
-                        .then(CommandManager.literal("stop").executes(c -> stop(c.getSource())))));
+                        .then(CommandManager.literal("stop").executes(c -> stop(c.getSource())))
+                        .then(CommandManager.literal("renew").executes(c -> OuterRenewal.explain(c.getSource()))
+                                .then(CommandManager.literal("confirm").executes(c -> OuterRenewal.confirm(c.getSource())))
+                                .then(CommandManager.literal("cancel").executes(c -> OuterRenewal.cancel(c.getSource()))))));
+        OuterRenewal.init();
         ServerTickEvents.END_SERVER_TICK.register(Rebuilder::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> reset());
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, from, to) -> {
             if (to.getRegistryKey() == World.END && !told) checkIn = 60;
         });
+    }
+
+    /** Operators, and the owner of a singleplayer world even without cheats. */
+    private static boolean allowed(ServerCommandSource source) {
+        ServerPlayerEntity player = source.getPlayer();
+        if (player != null && !source.getServer().isDedicated() && source.getServer().isHost(player.getPlayerConfigEntry())) return true;
+        return CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK).test(source);
     }
 
     private static void reset() {
@@ -195,7 +206,12 @@ public final class Rebuilder {
     }
 
     private static void adviseOldWorld(MinecraftServer server, ServerWorld end) {
-        if (told || running() || isNew(end)) return;
+        if (told) return;
+        if (OuterRenewal.mayBeOld()) {
+            told = true;
+            server.getPlayerManager().broadcast(Text.literal("Outer End islands explored before End Ascended keep their old look. Type /endascended renew to replace them with new ones.").formatted(Formatting.LIGHT_PURPLE), false);
+        }
+        if (running() || isNew(end)) return;
         told = true;
         server.getPlayerManager().broadcast(Text.literal("The End in this world was made before End Ascended. To build the new island here, back up your world, then run /endascended rebuild. "
                 + "It only changes end stone, chorus and empty space.").formatted(Formatting.LIGHT_PURPLE), false);
