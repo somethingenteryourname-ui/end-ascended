@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "endascended",
+  "version": "${version}",
+  "name": "End Ascended",
+  "description": "The main End island, rebuilt: many times bigger, with a colossal dragon on a citadel over the arena, a broken ring in the sky, a crystal hall under the ground and a nebula sky. The dragon fight works like always.",
+  "authors": [
+    "Vorinity_"
+  ],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/endascended/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.endascended.EndAscended"
+    ]
+  },
+  "mixins": [
+    "endascended.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

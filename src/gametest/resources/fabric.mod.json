@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "endascended-gametest",
+  "version": "1.0.0",
+  "name": "End Ascended test",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "dev.endascended.test.EndAscendedClientTest"
+    ]
+  },
+  "depends": {
+    "endascended": "*"
+  }
+}

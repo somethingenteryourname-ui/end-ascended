@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.endascended.mixin.client",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "BossBarHudMixin",
+    "SkyRenderingMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
