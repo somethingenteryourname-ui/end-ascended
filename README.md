@@ -9,6 +9,12 @@ A Fabric mod for Minecraft 1.21.11 that rebuilds the main End island.
 - Twenty standing rings circle the arena, one on each spot where the game opens an End gateway.
 - The sky is a nebula with a black hole behind the dragon and a broken ringed planet on the other side.
 
+## The outer islands
+
+They are redone too, endlessly and differently in every world: far bigger islands of five kinds (blossom forests, crystal peaks, dark volcanoes, shattered cliffs and ancient ruins), joined by huge stone bridges. Look for dragon skeletons, a stone hand holding a star, giant swords, temples with loot, crystal towers and ruined ring gates. End cities, ships and gateways work like always.
+
+Only outer islands nobody has visited yet are made this way.
+
 The dragon fight works like always: same pillars, crystals, exit portal and gateways.
 
 ## Install

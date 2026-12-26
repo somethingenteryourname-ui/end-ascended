@@ -109,7 +109,7 @@ public final class Sky {
         }
     }
 
-    private static void islet(Store s, int cx, int cy, int cz, double size, int seed) {
+    static void islet(Store s, int cx, int cy, int cz, double size, int seed) {
         int q = (int) Math.ceil(size * 1.3);
         double depth = size * (1.0 + 0.6 * rand(seed, 1, 0, 192));
         for (int dx = -q; dx <= q; dx++) {

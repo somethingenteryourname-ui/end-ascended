@@ -2,6 +2,7 @@ package dev.endascended;
 
 import dev.endascended.design.Design;
 import dev.endascended.world.IslandFeature;
+import dev.endascended.world.OuterDensity;
 import dev.endascended.world.Rebuilder;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
@@ -29,8 +30,9 @@ public final class EndAscended implements ModInitializer {
     @Override
     public void onInitialize() {
         Registry.register(Registries.FEATURE, id("island"), new IslandFeature(DefaultFeatureConfig.CODEC));
+        Registry.register(Registries.DENSITY_FUNCTION_TYPE, id("outer_islands"), OuterDensity.CODEC);
         // the first generation step, so the obsidian pillars and the landing platform still go on top
-        BiomeModifications.addFeature(BiomeSelectors.includeByKey(BiomeKeys.THE_END), GenerationStep.Feature.RAW_GENERATION,
+        BiomeModifications.addFeature(BiomeSelectors.includeByKey(BiomeKeys.THE_END, BiomeKeys.END_HIGHLANDS, BiomeKeys.END_MIDLANDS, BiomeKeys.END_BARRENS), GenerationStep.Feature.RAW_GENERATION,
                 RegistryKey.of(RegistryKeys.PLACED_FEATURE, id("island")));
         Rebuilder.init();
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {

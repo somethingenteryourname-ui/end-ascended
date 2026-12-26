@@ -7,6 +7,8 @@ import java.util.Map;
 public final class Store {
     public static final int HEIGHT = 256;
     private final Map<Long, byte[][]> chunks = new HashMap<>();
+    /** Names and places of the big landmarks, for tests and pictures. */
+    public final java.util.List<String> notes = new java.util.ArrayList<>();
     private long lastKey = Long.MIN_VALUE;
     private byte[][] last;
 

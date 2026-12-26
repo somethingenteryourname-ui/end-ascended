@@ -2,6 +2,7 @@ package dev.endascended.test;
 
 import dev.endascended.design.B;
 import dev.endascended.design.Design;
+import dev.endascended.design.Outer;
 import dev.endascended.design.Terrain;
 import dev.endascended.world.IslandFeature;
 import dev.endascended.world.Palette;
@@ -20,7 +21,9 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.structure.StructureStart;
 import net.minecraft.world.World;
+import net.minecraft.world.chunk.ChunkStatus;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -73,6 +76,16 @@ public class EndAscendedClientTest implements FabricClientGameTest {
         }
     }
 
+    private static void shot(ClientGameTestContext ctx, TestSingleplayerContext sp, String name) {
+        ctx.waitTicks(40);
+        try {
+            sp.getClientWorld().waitForChunksRender(500);
+        } catch (Throwable e) {
+            log("chunks still drawing for " + name);
+        }
+        ctx.takeScreenshot(name);
+    }
+
     private static void view(ClientGameTestContext ctx, TestSingleplayerContext sp, String name, Vec3d from, Vec3d to) {
         double dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
@@ -104,7 +117,7 @@ public class EndAscendedClientTest implements FabricClientGameTest {
         });
         section("new world", () -> newWorld(ctx));
         section("old world", () -> oldWorld(ctx));
-        section("views", () -> views(ctx));
+        section("outer islands", () -> outer(ctx));
         log("==== SUMMARY");
         for (String s : RESULTS) log(s);
     }
@@ -185,6 +198,23 @@ public class EndAscendedClientTest implements FabricClientGameTest {
                 String[] xyz = r[3].isEmpty() ? new String[]{"0", "75", "0"} : r[3].split(";")[0].split(",");
                 double gx = Double.parseDouble(xyz[0].trim()), gz = Double.parseDouble(xyz[2].trim());
                 view(ctx, sp, "14_open_gateway", new Vec3d(gx * 0.80, 72, gz * 0.80), new Vec3d(gx, 75, gz));
+                sp.getServer().runOnServer(server -> player(server).teleport(end(server), gx + 0.5, 75, gz + 0.5, Set.of(), 0, 0, false));
+                String out = "";
+                for (int i = 0; i < 60; i++) {
+                    waitServer(ctx, sp, 20);
+                    out = sp.getServer().computeOnServer(server -> {
+                        BlockPos b = player(server).getBlockPos();
+                        String under = "nothing";
+                        for (int d = 1; d < 8; d++) if (!end(server).getBlockState(b.down(d)).isAir()) {
+                            under = end(server).getBlockState(b.down(d)).toString();
+                            break;
+                        }
+                        return (int) Math.hypot(b.getX(), b.getZ()) + " blocks out at " + b.toShortString() + " over " + under;
+                    });
+                    if (Integer.parseInt(out.split(" ")[0]) > 600) break;
+                }
+                check("gateway leads to an outer island", Integer.parseInt(out.split(" ")[0]) > 600 && !out.endsWith("nothing"), out);
+                shot(ctx, sp, "15_through_the_gateway");
                 check("the colossus survived", sp.getServer().computeOnServer(s -> end(s).getBlockState(new BlockPos(-111, 183, 0)).isAir()) ? false : true, "neck block still there");
             });
         }
@@ -225,6 +255,85 @@ public class EndAscendedClientTest implements FabricClientGameTest {
             view(ctx, sp, "33_trees", new Vec3d(20, 92, 118), new Vec3d(60, 88, 190));
             view(ctx, sp, "34_underside", new Vec3d(180, -6, 180), new Vec3d(60, 60, 60));
             view(ctx, sp, "35_arena_open", new Vec3d(30, 66, 22), new Vec3d(-100, 125, 0));
+        }
+    }
+
+    /** Finds real end cities and landmarks, checks the ground and times how fast it generates. */
+    private void outer(ClientGameTestContext ctx) {
+        IslandFeature.enabled = true;
+        ctx.runOnClient(mc -> mc.options.getViewDistance().setValue(14));
+        try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+            sp.getServer().runCommand("gamemode spectator @a");
+            ctx.runOnClient(mc -> mc.options.hudHidden = true);
+            String speed = sp.getServer().computeOnServer(s -> {
+                ServerWorld w = end(s);
+                w.getChunk(120, 120);
+                long t = System.nanoTime();
+                int n = 0;
+                for (int x = 121; x < 141; x++) for (int z = 120; z < 140; z++, n++) w.getChunk(x, z);
+                return n + " chunks, " + (System.nanoTime() - t) / 1_000_000 / n + " ms each";
+            });
+            check("outer islands generate", true, speed);
+            String same = sp.getServer().computeOnServer(s -> {
+                ServerWorld w = end(s);
+                Outer o = IslandFeature.outerOf(w);
+                byte[] want = new byte[65536];
+                long good = 0, bad = 0;
+                StringBuilder ex = new StringBuilder();
+                for (int cx = 121; cx < 141; cx++) for (int cz = 120; cz < 140; cz++) {
+                    if (!o.chunk(cx, cz, w.getSeed(), want) || w.getChunk(cx, cz).getStructureReferences().size() > 0) continue;
+                    for (int i = 0; i < 65536; i++) {
+                        if (want[i] == 0 || want[i] == B.CHORUS.ordinal()) continue;
+                        BlockPos p = new BlockPos(cx * 16 + (i & 15), i >> 8, cz * 16 + (i >> 4 & 15));
+                        BlockState now = w.getBlockState(p);
+                        if (now == Palette.state(want[i])) good++;
+                        else if (++bad < 8) ex.append(p.toShortString()).append(" want ").append(B.ALL[want[i]]).append(" got ").append(now).append(" | ");
+                    }
+                }
+                return good + " " + bad + " " + ex;
+            });
+            check("outer blocks match the design", Long.parseLong(same.split(" ")[0]) > 200_000 && Long.parseLong(same.split(" ")[1]) < 400, same);
+            // end cities, exactly where the game's own rule can put them
+            String city = sp.getServer().computeOnServer(s -> {
+                ServerWorld w = end(s);
+                Outer o = IslandFeature.outerOf(w);
+                int looked = 0, found = 0;
+                String first = "";
+                for (int ring = 1500; ring < 6000 && found < 4; ring += 900) for (int[] c : Outer.citySpots(w.getSeed(), ring, 0, 1000)) {
+                    if (o.inland(c[0], c[1]) <= 0 || Math.hypot(c[0], c[1]) < 1300 || found >= 4) continue;
+                    looked++;
+                    for (StructureStart st : w.getChunk(c[0] >> 4, c[1] >> 4, ChunkStatus.STRUCTURE_STARTS).getStructureStarts().values()) if (st.hasChildren()) {
+                        found++;
+                        if (st.getChildren().size() > 6 || first.isEmpty()) first = st.getBoundingBox().getCenter().getX() + " " + st.getBoundingBox().getMinY() + " " + st.getBoundingBox().getCenter().getZ() + " " + st.getBoundingBox().getMaxY() + " " + st.getChildren().size();
+                    }
+                }
+                return found + " of " + looked + " spots;" + first;
+            });
+            check("end cities generate", !city.startsWith("0 "), city);
+            String[] c = city.split(";").length > 1 ? city.split(";")[1].split(" ") : null;
+            if (c != null) {
+                double x = Double.parseDouble(c[0]), y = Double.parseDouble(c[1]), z = Double.parseDouble(c[2]);
+                view(ctx, sp, "40_end_city", new Vec3d(x + 75, y + 60, z + 75), new Vec3d(x, y + 20, z));
+            }
+            // one picture of every landmark
+            String all = sp.getServer().computeOnServer(s -> {
+                ServerWorld w = end(s);
+                Outer o = IslandFeature.outerOf(w);
+                StringBuilder b = new StringBuilder();
+                java.util.Set<String> seen = new java.util.HashSet<>();
+                for (String n : o.landmarks(w.getSeed(), 5)) if (seen.add(n.split(" ")[0])) b.append(n).append(';');
+                return b.toString();
+            });
+            log("landmarks " + all);
+            int k = 41;
+            for (String n : all.split(";")) {
+                String[] q = n.split(" ");
+                if (q.length < 4) continue;
+                double x = Double.parseDouble(q[q.length - 3]), y = Double.parseDouble(q[q.length - 2]), z = Double.parseDouble(q[q.length - 1]);
+                double far = q[0].equals("temple") ? 34 : q[0].startsWith("island") ? 190 : 62, up = q[0].equals("temple") ? 16 : q[0].startsWith("island") ? 120 : 34;
+                view(ctx, sp, k++ + "_" + String.join("_", java.util.Arrays.copyOf(q, q.length - 3)), new Vec3d(x + far * 0.8, y + up, z + far * 0.6), new Vec3d(x, y + (up > 100 ? 0 : 14), z));
+            }
+            speed(ctx, sp, "outer islands");
         }
     }
 
