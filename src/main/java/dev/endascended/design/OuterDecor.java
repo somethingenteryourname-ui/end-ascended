@@ -116,13 +116,15 @@ final class OuterDecor {
             }
             default -> {
                 sword();
-                times(3.2 * k, this::temple);
+                times(3.6 * k, this::temple);
                 moonGate();
-                times(5 * k, this::obelisk);
-                times(4 * k, this::wall);
+                times(9 * k, this::obelisk);
+                times(10 * k, this::wall);
+                times(26 * k, this::rubble);
                 if (r() < 0.4) skeleton();
-                times(6 * k, () -> tree(15 + 14 * r(), 10));
-                times(4 * k, () -> cluster(7 + 8 * r()));
+                times(12 * k, () -> tree(15 + 14 * r(), 10));
+                times(7 * k, () -> cluster(7 + 8 * r()));
+                times(24 * k, this::bush);
             }
         }
         if (i.realm != Outer.SHATTERED) shelves(3);
@@ -262,7 +264,7 @@ final class OuterDecor {
             double t = q / (n - 1.0), u = (t - 0.42) * len, w = 9 * Math.sin(t * 5.4);
             double x = p[0] + c * u - d * w, z = p[2] + d * u + c * w;
             int g = o.top((int) x, (int) z);
-            double ground = g < 0 ? last : last + Math.max(-7, Math.min(7, g - last));
+            double ground = g < 0 ? last : last + Math.max(-7, Math.min(16, g - last));
             last = ground;
             double lift = 1 + 12 * Math.exp(-Math.pow((t - 0.62) / 0.2, 2)) + 3 * t;
             sp[q] = new double[]{x, ground + lift, z, t < 0.4 ? 0.8 + 2.4 * t : 2.0 - 0.6 * Math.max(0, t - 0.75) * 4};
@@ -487,6 +489,27 @@ final class OuterDecor {
         }
     }
 
+    /** Lone and fallen columns. */
+    private void rubble() {
+        int[] p = spot(0.05, 0.93, 4, 24, 4);
+        if (p == null) return;
+        if (r() < 0.55) {
+            int h = 3 + (int) (9 * r());
+            for (int y = 0; y <= h; y++) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+                boolean corner = x != 0 && z != 0;
+                if (corner && y > 0 && y < h || y == h && rand(p[0] + x, y, p[2] + z, 5) < 0.4) continue;
+                s.set(p[0] + x, p[1] + y, p[2] + z, y == 0 ? B.OBSIDIAN : B.PILLAR);
+            }
+        } else {
+            double a = r() * 6.28, l = 5 + 6 * r();
+            for (double t = 0; t < l; t += 0.5) {
+                int x = (int) Math.round(p[0] + Math.cos(a) * t), z = (int) Math.round(p[2] + Math.sin(a) * t), y = o.top(x, z);
+                if (y < 0 || Math.abs(y - p[1]) > 2 || (int) t % 4 == 3) continue;
+                Shapes.box(s, x, p[1] + 1, z, x + 1, p[1] + 2, z + 1, (int) t % 4 == 0 ? B.BRICK : B.PURPUR);
+            }
+        }
+    }
+
     // ---- in the air and at the edges
 
     private void satellites() {
@@ -506,12 +529,15 @@ final class OuterDecor {
     /** Pieces of the island floating above it, higher and higher. */
     private void shelves(int n) {
         double off = r() * 6.28;
-        for (int q = 0; q < n; q++) {
+        for (int q = 0; q < n * 2; q++) {
             double a = off + q * 1.15, d = i.r * (0.25 + 0.55 * r());
             int x = (int) (i.x + Math.cos(a) * d), z = (int) (i.z + Math.sin(a) * d);
             if (nearCity(x, z, 75)) continue;
             double size = 6 + 10 * r();
-            int y = Math.max(o.top(x, z), i.base) + 30 + (int) (size * 1.6) + q * 7;
+            boolean clear = true;                                  // not into a tower or a giant tree
+            for (double[] t : taken) if (t[2] >= 14 && Math.hypot(t[0] - x, t[1] - z) < t[2] + size + 12) clear = false;
+            if (!clear) continue;
+            int y = Math.max(o.top(x, z), i.base) + 30 + (int) (size * 1.6) + q * 4;
             if (y < 215) Sky.islet(s, x, y, z, size, i.id >>> 8 ^ salt);
         }
     }
@@ -625,6 +651,7 @@ final class OuterDecor {
                 for (int y = y1 + 1; y < y1 + 6; y++) if (aw < 4 && o.solid(x, y, z)) s.set(x, y, z, B.AIR);
             }
         }
+        note(broken ? "broken_bridge" : "bridge", new int[]{(int) (i.x + c * (t0 + span / 2)), (int) ((ya + yb) / 2 + 8), (int) (i.z + d * (t0 + span / 2))});
         if (broken) for (int q = 0; q < 9; q++) {                    // stones hanging where the middle was
             double t = t0 + span * (gapAt + gap * 2 * (r() - 0.5));
             Shapes.ellipsoid(s, i.x + c * t + 9 * (r() - 0.5), lerp(gapAt, ya, yb) + 6 - 16 * r(), i.z + d * t + 9 * (r() - 0.5), 1 + 1.6 * r(), 1 + 1.2 * r(), 1 + 1.6 * r(), (x, y, z) -> rand(x, y, z, 5) < 0.2 ? B.CRYING : B.DBRICK);

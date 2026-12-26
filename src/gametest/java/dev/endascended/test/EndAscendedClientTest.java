@@ -198,6 +198,7 @@ public class EndAscendedClientTest implements FabricClientGameTest {
                 String[] xyz = r[3].isEmpty() ? new String[]{"0", "75", "0"} : r[3].split(";")[0].split(",");
                 double gx = Double.parseDouble(xyz[0].trim()), gz = Double.parseDouble(xyz[2].trim());
                 view(ctx, sp, "14_open_gateway", new Vec3d(gx * 0.80, 72, gz * 0.80), new Vec3d(gx, 75, gz));
+                sp.getServer().runCommand("gamemode creative @a");   // spectators cannot use gateways
                 sp.getServer().runOnServer(server -> player(server).teleport(end(server), gx + 0.5, 75, gz + 0.5, Set.of(), 0, 0, false));
                 String out = "";
                 for (int i = 0; i < 60; i++) {
@@ -262,7 +263,7 @@ public class EndAscendedClientTest implements FabricClientGameTest {
     private void outer(ClientGameTestContext ctx) {
         IslandFeature.enabled = true;
         ctx.runOnClient(mc -> mc.options.getViewDistance().setValue(14));
-        try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+        try (TestSingleplayerContext sp = ctx.worldBuilder().adjustSettings(c -> c.setGenerateStructures(true)).create()) {
             sp.getServer().runCommand("gamemode spectator @a");
             ctx.runOnClient(mc -> mc.options.hudHidden = true);
             String speed = sp.getServer().computeOnServer(s -> {
@@ -314,6 +315,7 @@ public class EndAscendedClientTest implements FabricClientGameTest {
             if (c != null) {
                 double x = Double.parseDouble(c[0]), y = Double.parseDouble(c[1]), z = Double.parseDouble(c[2]);
                 view(ctx, sp, "40_end_city", new Vec3d(x + 75, y + 60, z + 75), new Vec3d(x, y + 20, z));
+                view(ctx, sp, "40b_end_city_ground", new Vec3d(x - 30, y + 14, z + 44), new Vec3d(x, y + 12, z));
             }
             // one picture of every landmark
             String all = sp.getServer().computeOnServer(s -> {
@@ -321,7 +323,7 @@ public class EndAscendedClientTest implements FabricClientGameTest {
                 Outer o = IslandFeature.outerOf(w);
                 StringBuilder b = new StringBuilder();
                 java.util.Set<String> seen = new java.util.HashSet<>();
-                for (String n : o.landmarks(w.getSeed(), 5)) if (seen.add(n.split(" ")[0])) b.append(n).append(';');
+                for (String n : o.landmarks(w.getSeed(), 5)) if (java.util.Set.of("island_ruins", "island_shattered", "skeleton", "hand", "bridge", "broken_bridge", "monolith").contains(n.split(" ")[0]) && seen.add(n.split(" ")[0])) b.append(n).append(';');
                 return b.toString();
             });
             log("landmarks " + all);

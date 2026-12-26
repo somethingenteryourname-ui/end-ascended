@@ -319,7 +319,11 @@ public final class Outer {
                     if (cover < -0.2) return B.PURPUR;
                 }
                 default -> {
-                    if (cover > -0.06) return r1 < 0.8 ? B.BRICK : B.END_STONE;
+                    if (cover > 0.02) {                                       // old paving
+                        int a = Math.floorMod(x, 10), b = Math.floorMod(z, 10);
+                        if ((a == 0 || b == 0) && r1 < 0.8) return a == b ? B.CRYING : B.OBSIDIAN;
+                        return r1 < 0.72 ? B.BRICK : r1 < 0.88 ? B.PURPUR : B.END_STONE;
+                    }
                     if (cover < -0.27) return B.PURPUR;
                 }
             }
