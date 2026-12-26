@@ -86,7 +86,7 @@ public class EndAscendedClientTest implements FabricClientGameTest {
         });
         ctx.waitTicks(40);
         try {
-            sp.getClientWorld().waitForChunksRender(2400);
+            sp.getClientWorld().waitForChunksRender(500);
         } catch (Throwable e) {
             log("chunks still drawing for " + name);
         }
@@ -98,12 +98,13 @@ public class EndAscendedClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
-            mc.options.getViewDistance().setValue(18);
+            mc.options.getViewDistance().setValue(8);
             mc.options.getSimulationDistance().setValue(8);
             mc.options.getMaxFps().setValue(30);
         });
         section("new world", () -> newWorld(ctx));
         section("old world", () -> oldWorld(ctx));
+        section("views", () -> views(ctx));
         log("==== SUMMARY");
         for (String s : RESULTS) log(s);
     }
@@ -124,7 +125,7 @@ public class EndAscendedClientTest implements FabricClientGameTest {
                 check("arrival", at.contains("the_end") && at.contains("100, 49, 0"), at + " after " + (System.nanoTime() - t) / 1_000_000 + " ms");
                 ctx.runOnClient(mc -> mc.options.hudHidden = true);
                 try {
-                    sp.getClientWorld().waitForChunksRender(3000);
+                    sp.getClientWorld().waitForChunksRender(500);
                 } catch (Throwable e) {
                     log("still drawing");
                 }
@@ -146,20 +147,8 @@ public class EndAscendedClientTest implements FabricClientGameTest {
                 int y = Integer.parseInt(r[2]);
                 check("exit portal on the arena floor", y >= 60 && y <= 70, "bedrock pillar top y " + r[2]);
             });
-            section("views", () -> {
-                sp.getServer().runCommand("gamemode spectator @a");
-                view(ctx, sp, "02_arena", new Vec3d(48, 66, 9), new Vec3d(-100, 118, 0));
-                view(ctx, sp, "03_dragon_face", new Vec3d(-40, 158, 62), new Vec3d(-110, 165, 0));
-                view(ctx, sp, "04_overview", new Vec3d(150, 215, -190), new Vec3d(-40, 90, 0));
-                view(ctx, sp, "05_east_sky", new Vec3d(-60, 66, -20), new Vec3d(40, 100, 130));
-                view(ctx, sp, "06_citadel_gate", new Vec3d(-78, 68, 14), new Vec3d(-130, 100, 0));
-                view(ctx, sp, "07_throne_hall", new Vec3d(-126, 84, 5), new Vec3d(-166, 88, -1));
-                view(ctx, sp, "08_crystal_hall", new Vec3d(38, 24, 24), new Vec3d(0, 33, 0));
-                view(ctx, sp, "09_underside", new Vec3d(180, -6, 180), new Vec3d(40, 60, 0));
-                view(ctx, sp, "10_trees", new Vec3d(20, 92, 118), new Vec3d(60, 88, 190));
-                view(ctx, sp, "11_stairs_down", new Vec3d(91, 51, 12), new Vec3d(70, 36, 18));
-                view(ctx, sp, "12_dragon_fight_view", new Vec3d(55, 90, -40), new Vec3d(-20, 80, 10));
-            });
+            section("server speed", () -> speed(ctx, sp, "End with the mod"));
+            sp.getServer().runCommand("gamemode spectator @a");
             section("dragon fight to the end", () -> {
                 Vec3d safe = new Vec3d(30, 90, 30);
                 view(ctx, sp, "13_before_kill", safe, new Vec3d(0, 70, 0));
@@ -194,6 +183,27 @@ public class EndAscendedClientTest implements FabricClientGameTest {
                 view(ctx, sp, "14_open_gateway", new Vec3d(gx * 0.80, 72, gz * 0.80), new Vec3d(gx, 75, gz));
                 check("the colossus survived", sp.getServer().computeOnServer(s -> end(s).getBlockState(new BlockPos(-111, 183, 0)).isAir()) ? false : true, "neck block still there");
             });
+        }
+    }
+
+    /** How long the server works on one tick; 50 ms is the limit for smooth play. */
+    private static void speed(ClientGameTestContext ctx, TestSingleplayerContext sp, String what) {
+        waitServer(ctx, sp, 220);
+        double ms = sp.getServer().computeOnServer(MinecraftServer::getAverageNanosPerTick) / 1e6;
+        check("server tick time (" + what + ")", ms < 25, String.format("%.1f ms", ms));
+    }
+
+    private void views(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> mc.options.getViewDistance().setValue(12));
+        try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+            sp.getServer().runCommand("gamemode spectator @a");
+            ctx.runOnClient(mc -> mc.options.hudHidden = true);
+            view(ctx, sp, "30_crystal_hall", new Vec3d(38, 24, 24), new Vec3d(0, 33, 0));
+            view(ctx, sp, "31_stairs_down", new Vec3d(91, 51, 12), new Vec3d(70, 36, 18));
+            view(ctx, sp, "32_canyon_eye", new Vec3d(97, 51, 0), new Vec3d(131, 60, 0));
+            view(ctx, sp, "33_trees", new Vec3d(20, 92, 118), new Vec3d(60, 88, 190));
+            view(ctx, sp, "34_underside", new Vec3d(180, -6, 180), new Vec3d(60, 60, 60));
+            view(ctx, sp, "35_arena_open", new Vec3d(30, 66, 22), new Vec3d(-100, 125, 0));
         }
     }
 
@@ -237,11 +247,12 @@ public class EndAscendedClientTest implements FabricClientGameTest {
 
     private void oldWorld(ClientGameTestContext ctx) {
         IslandFeature.enabled = false;
-        ctx.runOnClient(mc -> mc.options.getViewDistance().setValue(12));
+        ctx.runOnClient(mc -> mc.options.getViewDistance().setValue(6));
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
             sp.getServer().runCommand("gamemode spectator @a");
             view(ctx, sp, "20_old_end", new Vec3d(80, 100, 60), new Vec3d(-20, 60, 0));
             waitServer(ctx, sp, 80);
+            speed(ctx, sp, "vanilla End, to compare");
             check("old End is recognised", !sp.getServer().computeOnServer(s -> Rebuilder.isNew(end(s))), "isNew is false");
             sp.getServer().runOnServer(s -> {
                 for (BlockPos p : BlockPos.iterate(20, 70, 20, 24, 73, 24)) end(s).setBlockState(p, Blocks.DIAMOND_BLOCK.getDefaultState());
