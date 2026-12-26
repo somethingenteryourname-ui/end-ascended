@@ -170,7 +170,11 @@ public class EndAscendedClientTest implements FabricClientGameTest {
                         if (w.getBlockState(g).isOf(Blocks.END_GATEWAY)) {
                             gates++;
                             where.append(g.toShortString()).append("; ");
-                        } else if (!w.getBlockState(g).isAir()) blocked++;
+                        } else {
+                            boolean free = true;
+                            for (BlockPos q : BlockPos.iterate(g.add(-1, -2, -1), g.add(1, 2, 1))) free &= w.getBlockState(q).isAir();
+                            if (!free) blocked++;
+                        }
                     }
                     int portal = 0;
                     for (BlockPos p : BlockPos.iterate(-4, 55, -4, 4, 75, 4)) if (w.getBlockState(p).isOf(Blocks.END_PORTAL)) portal++;
@@ -193,13 +197,30 @@ public class EndAscendedClientTest implements FabricClientGameTest {
         check("server tick time (" + what + ")", ms < 25, String.format("%.1f ms", ms));
     }
 
+    /** Stands still and watches whether the client ever finishes drawing. */
+    private static void drawing(ClientGameTestContext ctx, String what) {
+        int calm = -1;
+        for (int i = 0; i <= 24; i++) {
+            String line = ctx.computeOnClient(mc -> mc.worldRenderer.getChunksDebugString() + " complete=" + mc.worldRenderer.isTerrainRenderComplete());
+            if (i % 3 == 0 || line.endsWith("true")) log("drawing " + what + " " + i * 100 + " ticks: " + line);
+            if (line.endsWith("true")) {
+                calm = i * 100;
+                break;
+            }
+            ctx.waitTicks(100);
+        }
+        check("client finishes drawing (" + what + ")", calm >= 0, calm + " ticks");
+    }
+
     private void views(ClientGameTestContext ctx) {
-        ctx.runOnClient(mc -> mc.options.getViewDistance().setValue(12));
+        ctx.runOnClient(mc -> mc.options.getViewDistance().setValue(8));
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
             sp.getServer().runCommand("gamemode spectator @a");
+            view(ctx, sp, "29_tail", new Vec3d(-70, 95, 95), new Vec3d(-125, 84, 55));
+            drawing(ctx, "new End");
             ctx.runOnClient(mc -> mc.options.hudHidden = true);
             view(ctx, sp, "30_crystal_hall", new Vec3d(38, 24, 24), new Vec3d(0, 33, 0));
-            view(ctx, sp, "31_stairs_down", new Vec3d(91, 51, 12), new Vec3d(70, 36, 18));
+            view(ctx, sp, "31_stairs_down", new Vec3d(84, 48, 18), new Vec3d(60, 24, 18));
             view(ctx, sp, "32_canyon_eye", new Vec3d(97, 51, 0), new Vec3d(131, 60, 0));
             view(ctx, sp, "33_trees", new Vec3d(20, 92, 118), new Vec3d(60, 88, 190));
             view(ctx, sp, "34_underside", new Vec3d(180, -6, 180), new Vec3d(60, 60, 60));

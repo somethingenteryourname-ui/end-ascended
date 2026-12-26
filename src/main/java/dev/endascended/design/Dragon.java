@@ -31,7 +31,7 @@ public final class Dragon {
 
     private static final double[][] TAIL = {
             {-168, 128, 0, 9.5}, {-182, 125, 3, 8.2}, {-196, 116, 14, 7}, {-202, 106, 34, 6}, {-197, 98, 56, 5.2},
-            {-180, 93, 72, 4.6}, {-158, 89, 80, 4}, {-136, 86, 80, 3.4}, {-116, 83, 70, 2.8}, {-104, 79, 54, 2.1}, {-99, 75, 40, 1.4}};
+            {-180, 93, 72, 4.6}, {-158, 89, 80, 4}, {-138, 86, 84, 3.4}, {-119, 84, 82, 2.8}, {-106, 81, 70, 2.1}, {-104, 80, 57, 1.4}};
 
     static void build(Store s) {
         wing(s, 1);
@@ -41,7 +41,7 @@ public final class Dragon {
         spikes(s, tail, 5, 3.6, 1.5);
         // tail blade
         for (int k = -1; k <= 1; k += 2) {
-            Shapes.triangle(s, v(-99, 75, 42), v(-92, 74, 24), v(-98 + k * 8, 76, 33), 1.6, (x, y, z) -> rand(x, y, z, 5) < 0.2 ? B.CRYING : B.AMETHYST);
+            Shapes.triangle(s, v(-104, 80, 59), v(-107, 82, 41), v(-105 + k * 7, 81, 50), 1.6, (x, y, z) -> rand(x, y, z, 5) < 0.2 ? B.CRYING : B.AMETHYST);
         }
         for (int side = -1; side <= 1; side += 2) legs(s, side);
 
