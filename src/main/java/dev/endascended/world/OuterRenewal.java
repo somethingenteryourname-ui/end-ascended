@@ -217,7 +217,9 @@ public final class OuterRenewal {
         ServerWorld end = server.getWorld(World.END);
         for (int x = 98; x <= 102; x++) for (int z = -2; z <= 2; z++) {
             BlockPos floor = new BlockPos(x, 48, z);
-            if (end.getBlockState(floor).isAir()) end.setBlockState(floor, Blocks.OBSIDIAN.getDefaultState());
+            if (!end.getBlockState(floor).isOf(Blocks.OBSIDIAN)) end.setBlockState(floor, Blocks.OBSIDIAN.getDefaultState());
+            // the same open pocket the game makes when someone comes through an end portal
+            for (int y = 1; y <= 3; y++) if (!end.getBlockState(floor.up(y)).isAir()) end.breakBlock(floor.up(y), true);
         }
         player.stopRiding();
         player.teleport(end, 100.5, 49, 0.5, Set.of(), 90, 0, true);
